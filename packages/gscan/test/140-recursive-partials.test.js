@@ -5,6 +5,22 @@ const ASTLinter = require('../lib/ast-linter');
 
 const queryRuleCode = 'GS140-NO-RECURSIVE-PARTIAL-IN-GET';
 const asyncRuleCode = 'GS140-NO-RECURSIVE-PARTIAL-IN-ASYNC-HELPER';
+const incompleteRuleCode = 'GS140-RECURSIVE-PARTIAL-CHECK-INCOMPLETE';
+
+// A theme object built in memory, for themes too large to keep as fixtures
+function buildTheme(files) {
+    return {
+        files: files.map(({file, content}) => ({
+            file,
+            normalizedFile: file,
+            ext: '.hbs',
+            content,
+            parsed: ASTLinter.parse(content, file)
+        })),
+        partials: files.filter(({file}) => file.startsWith('partials/')).map(({file}) => file.slice(9, -4)),
+        results: {pass: [], fail: {}}
+    };
+}
 
 function runCheck(fixture, checkVersion = 'v6') {
     return utils.testCheck(thisCheck, `140-recursive-partials/${fixture}`, {checkVersion});
@@ -16,7 +32,7 @@ describe('140 Recursive partials', function () {
 
         utils.assertValidThemeObject(output);
         expect(Object.keys(output.results.fail)).toEqual([queryRuleCode]);
-        expect(output.results.pass).toEqual([asyncRuleCode]);
+        expect(output.results.pass).toEqual([asyncRuleCode, incompleteRuleCode]);
 
         const failures = output.results.fail[queryRuleCode].failures;
         expect(failures).toHaveLength(1);
@@ -69,7 +85,7 @@ describe('140 Recursive partials', function () {
 
         utils.assertValidThemeObject(output);
         expect(Object.keys(output.results.fail)).toEqual([asyncRuleCode]);
-        expect(output.results.pass).toEqual([queryRuleCode]);
+        expect(output.results.pass).toEqual([queryRuleCode, incompleteRuleCode]);
 
         const failures = output.results.fail[asyncRuleCode].failures;
         expect(failures).toHaveLength(1);
@@ -83,21 +99,21 @@ describe('140 Recursive partials', function () {
 
         utils.assertValidThemeObject(output);
         expect(output.results.fail).toEqual({});
-        expect(output.results.pass).toEqual([queryRuleCode, asyncRuleCode]);
+        expect(output.results.pass).toEqual([queryRuleCode, asyncRuleCode, incompleteRuleCode]);
     });
 
     it('does not flag async helpers that include partials without a cycle', async function () {
         const output = await runCheck('async-no-cycle');
 
         expect(output.results.fail).toEqual({});
-        expect(output.results.pass).toEqual([queryRuleCode, asyncRuleCode]);
+        expect(output.results.pass).toEqual([queryRuleCode, asyncRuleCode, incompleteRuleCode]);
     });
 
     it('skips dynamic partial and inline partial names', async function () {
         const output = await runCheck('dynamic-partial-names');
 
         expect(output.results.fail).toEqual({});
-        expect(output.results.pass).toEqual([queryRuleCode, asyncRuleCode]);
+        expect(output.results.pass).toEqual([queryRuleCode, asyncRuleCode, incompleteRuleCode]);
     });
 
     it('follows the file partial when a same-named inline partial is out of scope', async function () {
@@ -115,7 +131,7 @@ describe('140 Recursive partials', function () {
         const output = await runCheck('inline-unused-definition');
 
         expect(output.results.fail).toEqual({});
-        expect(output.results.pass).toEqual([queryRuleCode, asyncRuleCode]);
+        expect(output.results.pass).toEqual([queryRuleCode, asyncRuleCode, incompleteRuleCode]);
     });
 
     it('flags a cycle through a rendered inline partial', async function () {
@@ -146,7 +162,7 @@ describe('140 Recursive partials', function () {
         const output = await runCheck('inline-from-caller');
 
         expect(output.results.fail).toEqual({});
-        expect(output.results.pass).toEqual([queryRuleCode, asyncRuleCode]);
+        expect(output.results.pass).toEqual([queryRuleCode, asyncRuleCode, incompleteRuleCode]);
     });
 
     it('flags the file cycle when a template also renders the partial without the inline partial', async function () {
@@ -188,17 +204,17 @@ describe('140 Recursive partials', function () {
         const output = await runCheck('inline-nested-shadow');
 
         expect(output.results.fail).toEqual({});
-        expect(output.results.pass).toEqual([queryRuleCode, asyncRuleCode]);
+        expect(output.results.pass).toEqual([queryRuleCode, asyncRuleCode, incompleteRuleCode]);
     });
 
     it('does not follow includes that resolve to an inline partial', async function () {
         const output = await runCheck('inline-partial-shadow');
 
         expect(output.results.fail).toEqual({});
-        expect(output.results.pass).toEqual([queryRuleCode, asyncRuleCode]);
+        expect(output.results.pass).toEqual([queryRuleCode, asyncRuleCode, incompleteRuleCode]);
     });
 
-    it('stops exploring when inline partials multiply the include graph', function () {
+    it('reports an incomplete check when inline partials multiply the include graph', function () {
         // Each partial includes the next from two branches that declare a
         // different inline partial, doubling the states at every level
         const depth = 16;
@@ -213,22 +229,42 @@ describe('140 Recursive partials', function () {
         }
         files.push({file: `partials/level-${depth}.hbs`, content: 'done'});
 
-        const theme = {
-            files: files.map(({file, content}) => ({
-                file,
-                normalizedFile: file,
-                ext: '.hbs',
-                content,
-                parsed: ASTLinter.parse(content, file)
-            })),
-            partials: files.filter(({file}) => file.startsWith('partials/')).map(({file}) => file.slice(9, -4)),
-            results: {pass: [], fail: {}}
-        };
+        const output = thisCheck(buildTheme(files), {checkVersion: 'v6'});
 
-        const output = thisCheck(theme, {checkVersion: 'v6'});
+        expect(Object.keys(output.results.fail)).toEqual([incompleteRuleCode]);
+        // A scan that stopped early can't show there are no recursive partials
+        expect(output.results.pass).toEqual([]);
 
-        expect(output.results.fail).toEqual({});
-        expect(output.results.pass).toEqual([queryRuleCode, asyncRuleCode]);
+        const failures = output.results.fail[incompleteRuleCode].failures;
+        expect(failures).toHaveLength(1);
+        expect(failures[0].ref).toMatch(/^partials\/level-\d+\.hbs$/);
+        expect(failures[0].message).toContain('Stopped after 10,000 combinations');
+
+        const formatted = format(output, {checkVersion: 'v6'});
+        expect(formatted.results.warning.map(rule => rule.code)).toEqual([incompleteRuleCode]);
+        expect(formatted.results.error).toEqual([]);
+    });
+
+    it('still reports cycles found before the check stopped', function () {
+        const files = [
+            {file: 'index.hbs', content: '{{> card}}{{> level-0}}'},
+            {file: 'partials/card.hbs', content: '{{#get "posts" limit="1"}}{{> card}}{{/get}}'}
+        ];
+
+        for (let i = 0; i < 16; i += 1) {
+            files.push({
+                file: `partials/level-${i}.hbs`,
+                content: `{{#if a}}{{#*inline "n${i}"}}a{{/inline}}{{> level-${i + 1}}}`
+                    + `{{else}}{{#*inline "n${i}"}}b{{/inline}}{{> level-${i + 1}}}{{/if}}`
+            });
+        }
+        files.push({file: 'partials/level-16.hbs', content: 'done'});
+
+        const output = thisCheck(buildTheme(files), {checkVersion: 'v6'});
+
+        expect(Object.keys(output.results.fail).sort()).toEqual([queryRuleCode, incompleteRuleCode].sort());
+        expect(output.results.fail[queryRuleCode].failures[0].message).toContain('partials/card.hbs → partials/card.hbs via {{#get}}');
+        expect(output.results.pass).toEqual([]);
     });
 
     it('flags a cycle through a partial block body its partial renders', async function () {
@@ -248,7 +284,7 @@ describe('140 Recursive partials', function () {
         const output = await runCheck('partial-block-unrendered');
 
         expect(output.results.fail).toEqual({});
-        expect(output.results.pass).toEqual([queryRuleCode, asyncRuleCode]);
+        expect(output.results.pass).toEqual([queryRuleCode, asyncRuleCode, incompleteRuleCode]);
     });
 
     it('flags a cycle through a partial block body rendered as a fallback', async function () {
@@ -264,7 +300,7 @@ describe('140 Recursive partials', function () {
         const output = await runCheck('partial-block-inline');
 
         expect(output.results.fail).toEqual({});
-        expect(output.results.pass).toEqual([queryRuleCode, asyncRuleCode]);
+        expect(output.results.pass).toEqual([queryRuleCode, asyncRuleCode, incompleteRuleCode]);
     });
 
     it('checks a partial referenced only from an inline partial nothing renders', async function () {
@@ -280,7 +316,7 @@ describe('140 Recursive partials', function () {
         const output = await runCheck('scoped-helper-path');
 
         expect(output.results.fail).toEqual({});
-        expect(output.results.pass).toEqual([queryRuleCode, asyncRuleCode]);
+        expect(output.results.pass).toEqual([queryRuleCode, asyncRuleCode, incompleteRuleCode]);
     });
 
     it('reports both rules as non-fatal errors', async function () {

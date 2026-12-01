@@ -11,13 +11,16 @@ const queryRuleCode = 'GS140-NO-RECURSIVE-PARTIAL-IN-GET';
 // cycle fails the render. Neither is fatal because a cycle can still be guarded
 // by data that changes per level, which static analysis can't rule out.
 const asyncRuleCode = 'GS140-NO-RECURSIVE-PARTIAL-IN-ASYNC-HELPER';
+// The include graph was too big to explore fully, so cycles may be missing
+const incompleteRuleCode = 'GS140-RECURSIVE-PARTIAL-CHECK-INCOMPLETE';
 
 // Scope key holding the body `{{> @partial-block}}` renders
 const PARTIAL_BLOCK = '@partial-block';
 
 // Inline partials can be passed down through many partials, so the number of
 // (node, partials in scope) states is bounded only by the theme. Stop exploring
-// past this many states rather than risk a slow check
+// past this many states rather than risk a slow check, and report that the
+// check is incomplete
 const MAX_STATES = 10000;
 
 function isQueryHelper(helperName) {
@@ -311,12 +314,15 @@ function buildIncludeGraph(theme) {
     const partialBlocks = new Map();
     const queue = [];
     const includes = [];
+    // First node the cap stopped the check from exploring
+    let truncatedAt = null;
 
     function visit(nodeId, scope) {
         const key = `${nodeId}\0${getScopeKey(scope)}`;
 
         if (!states.has(key)) {
             if (states.size >= MAX_STATES) {
+                truncatedAt = truncatedAt || nodes.get(nodeId);
                 return null;
             }
 
@@ -369,6 +375,7 @@ function buildIncludeGraph(theme) {
 
     return {
         includes,
+        truncatedAt,
         getNode: key => nodes.get(states.get(key).node)
     };
 }
@@ -500,25 +507,35 @@ const checkRecursivePartials = function checkRecursivePartials(theme, options) {
     const ruleSet = spec.get([checkVersion]);
     const failures = {
         [queryRuleCode]: [],
-        [asyncRuleCode]: []
+        [asyncRuleCode]: [],
+        [incompleteRuleCode]: []
     };
 
-    // Both rules are defined together, from v6
+    // The rules are defined together, from v6
     if (!ruleSet.rules[queryRuleCode]) {
         return theme;
     }
 
-    const {includes, getNode} = buildIncludeGraph(theme);
+    const {includes, getNode, truncatedAt} = buildIncludeGraph(theme);
 
     findAsyncPartialCycles(includes, getNode).forEach((cycle) => {
         const isQueryCycle = cycle.helpers.some(isQueryHelper);
         failures[isQueryCycle ? queryRuleCode : asyncRuleCode].push(getFailure(cycle, isQueryCycle));
     });
 
+    if (truncatedAt) {
+        failures[incompleteRuleCode].push({
+            ref: truncatedAt.file,
+            message: `Stopped after ${MAX_STATES.toLocaleString('en-US')} combinations of partials and the inline partials in scope, `
+                + `before reaching ${truncatedAt.label}. Recursive partials beyond this point weren't checked.`
+        });
+    }
+
     _.each(failures, (ruleFailures, ruleCode) => {
         if (ruleFailures.length > 0) {
             theme.results.fail[ruleCode] = {failures: ruleFailures};
-        } else {
+        } else if (!truncatedAt) {
+            // An incomplete scan can't show a theme has no recursive partials
             theme.results.pass.push(ruleCode);
         }
     });

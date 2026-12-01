@@ -78,6 +78,12 @@ let rules = {
         Each level waits for another lookup before it can render, one level per post.
         Ghost stops the render with an <code>ASYNC_HELPER_DEPTH_EXCEEDED</code> error once async helpers nest too deeply, so the page fails on any site with more posts than that limit; with the limit turned off, every render walks the whole post archive.
         Render the related content without including the same partial again.`
+    },
+    'GS140-RECURSIVE-PARTIAL-CHECK-INCOMPLETE': {
+        level: 'warning',
+        rule: 'The check for recursive partials stopped before it finished',
+        details: oneLineTrim`This theme's partials, partial blocks and inline partials combine in more ways than GScan can follow, so it stopped looking for partials that include themselves inside async helpers such as <code>{{#get}}</code>.
+        Any such cycles it didn't reach aren't reported. Passing fewer inline partials down through nested partials lets the check finish.`
     }
 };
 
