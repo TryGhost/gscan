@@ -1,5 +1,0 @@
-{{#get "posts" limit="3"}}
-    {{#*inline "item"}}<p>{{title}}</p>{{/inline}}
-    {{#foreach posts}}{{> item}}{{/foreach}}
-{{/get}}
-{{#*inline "item"}}{{> card}}{{/inline}}
