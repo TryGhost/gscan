@@ -1,3 +1,6 @@
+{{#*inline @custom.card_partial}}
+    {{#get "posts" limit="1"}}{{> dynamic}}{{/get}}
+{{/inline}}
 {{#get "posts" limit="3"}}
     {{> (concat "dyn" "amic")}}
     {{> (lookup @custom "card_partial")}}

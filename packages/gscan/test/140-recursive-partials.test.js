@@ -1,6 +1,7 @@
 const utils = require('./utils');
 const thisCheck = require('../lib/checks/140-recursive-partials');
 const format = require('../lib/format');
+const ASTLinter = require('../lib/ast-linter');
 
 const queryRuleCode = 'GS140-NO-RECURSIVE-PARTIAL-IN-GET';
 const asyncRuleCode = 'GS140-NO-RECURSIVE-PARTIAL-IN-ASYNC-HELPER';
@@ -36,6 +37,13 @@ describe('140 Recursive partials', function () {
         expect(failures[0].message).toContain(
             'partials/related.hbs → partials/related-item.hbs → partials/related.hbs via {{#get}}'
         );
+    });
+
+    it('reports a cycle once when every include in it is inside {{#get}}', async function () {
+        const output = await runCheck('get-mutual-cycle');
+
+        expect(Object.keys(output.results.fail)).toEqual([queryRuleCode]);
+        expect(output.results.fail[queryRuleCode].failures).toHaveLength(1);
     });
 
     it('treats {{#collection}} like {{#get}}, including its {{else}} block', async function () {
@@ -85,7 +93,7 @@ describe('140 Recursive partials', function () {
         expect(output.results.pass).toEqual([queryRuleCode, asyncRuleCode]);
     });
 
-    it('skips dynamic partial names', async function () {
+    it('skips dynamic partial and inline partial names', async function () {
         const output = await runCheck('dynamic-partial-names');
 
         expect(output.results.fail).toEqual({});
@@ -134,8 +142,90 @@ describe('140 Recursive partials', function () {
         expect(failures[0].message).toContain('index.hbs (inline "feed") → index.hbs (inline "feed") via {{#get}} (L2)');
     });
 
+    it('resolves includes to inline partials passed down by the caller', async function () {
+        const output = await runCheck('inline-from-caller');
+
+        expect(output.results.fail).toEqual({});
+        expect(output.results.pass).toEqual([queryRuleCode, asyncRuleCode]);
+    });
+
+    it('flags the file cycle when a template also renders the partial without the inline partial', async function () {
+        const output = await runCheck('inline-from-caller-direct');
+
+        expect(Object.keys(output.results.fail)).toEqual([queryRuleCode]);
+
+        const failures = output.results.fail[queryRuleCode].failures;
+        expect(failures).toHaveLength(1);
+        expect(failures[0]).toMatchObject({ref: 'partials/wrapper.hbs', line: 2});
+        expect(failures[0].message).toContain(
+            'partials/wrapper.hbs → partials/card.hbs → partials/wrapper.hbs via {{#get}} (L2)'
+        );
+    });
+
+    it('flags a cycle through an inline partial passed down by the caller', async function () {
+        const output = await runCheck('inline-from-caller-cycle');
+
+        expect(Object.keys(output.results.fail)).toEqual([queryRuleCode]);
+
+        const failures = output.results.fail[queryRuleCode].failures;
+        expect(failures).toHaveLength(1);
+        expect(failures[0]).toMatchObject({ref: 'index.hbs', line: 2});
+        expect(failures[0].message).toContain(
+            'index.hbs (inline "card") → partials/wrapper.hbs → index.hbs (inline "card") via {{#get}} (L2)'
+        );
+    });
+
+    it('flags a partial that only includes itself', async function () {
+        const output = await runCheck('unreferenced-self-include');
+
+        expect(Object.keys(output.results.fail)).toEqual([queryRuleCode]);
+        expect(output.results.fail[queryRuleCode].failures[0].message).toContain(
+            'partials/feed.hbs → partials/feed.hbs via {{#get}} (L1)'
+        );
+    });
+
+    it('resolves to the innermost inline partial when several are in scope', async function () {
+        const output = await runCheck('inline-nested-shadow');
+
+        expect(output.results.fail).toEqual({});
+        expect(output.results.pass).toEqual([queryRuleCode, asyncRuleCode]);
+    });
+
     it('does not follow includes that resolve to an inline partial', async function () {
         const output = await runCheck('inline-partial-shadow');
+
+        expect(output.results.fail).toEqual({});
+        expect(output.results.pass).toEqual([queryRuleCode, asyncRuleCode]);
+    });
+
+    it('stops exploring when inline partials multiply the include graph', function () {
+        // Each partial includes the next from two branches that declare a
+        // different inline partial, doubling the states at every level
+        const depth = 16;
+        const files = [{file: 'index.hbs', content: '{{> level-0}}'}];
+
+        for (let i = 0; i < depth; i += 1) {
+            files.push({
+                file: `partials/level-${i}.hbs`,
+                content: `{{#if a}}{{#*inline "n${i}"}}a{{/inline}}{{> level-${i + 1}}}`
+                    + `{{else}}{{#*inline "n${i}"}}b{{/inline}}{{> level-${i + 1}}}{{/if}}`
+            });
+        }
+        files.push({file: `partials/level-${depth}.hbs`, content: 'done'});
+
+        const theme = {
+            files: files.map(({file, content}) => ({
+                file,
+                normalizedFile: file,
+                ext: '.hbs',
+                content,
+                parsed: ASTLinter.parse(content, file)
+            })),
+            partials: files.filter(({file}) => file.startsWith('partials/')).map(({file}) => file.slice(9, -4)),
+            results: {pass: [], fail: {}}
+        };
+
+        const output = thisCheck(theme, {checkVersion: 'v6'});
 
         expect(output.results.fail).toEqual({});
         expect(output.results.pass).toEqual([queryRuleCode, asyncRuleCode]);
