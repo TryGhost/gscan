@@ -231,6 +231,58 @@ describe('140 Recursive partials', function () {
         expect(output.results.pass).toEqual([queryRuleCode, asyncRuleCode]);
     });
 
+    it('flags a cycle through a partial block body its partial renders', async function () {
+        const output = await runCheck('partial-block-rendered');
+
+        expect(Object.keys(output.results.fail)).toEqual([queryRuleCode]);
+
+        const failures = output.results.fail[queryRuleCode].failures;
+        expect(failures).toHaveLength(1);
+        expect(failures[0]).toMatchObject({ref: 'partials/card.hbs', line: 2});
+        expect(failures[0].message).toContain(
+            'partials/card.hbs ({{#> wrapper}} block) → partials/card.hbs → partials/wrapper.hbs → partials/card.hbs ({{#> wrapper}} block) via {{#get}} (L2)'
+        );
+    });
+
+    it('ignores a partial block body its partial never renders', async function () {
+        const output = await runCheck('partial-block-unrendered');
+
+        expect(output.results.fail).toEqual({});
+        expect(output.results.pass).toEqual([queryRuleCode, asyncRuleCode]);
+    });
+
+    it('flags a cycle through a partial block body rendered as a fallback', async function () {
+        const output = await runCheck('partial-block-fallback');
+
+        expect(Object.keys(output.results.fail)).toEqual([queryRuleCode]);
+        expect(output.results.fail[queryRuleCode].failures[0].message).toContain(
+            'partials/card.hbs ({{#> missing-wrapper}} block) → partials/card.hbs → partials/card.hbs ({{#> missing-wrapper}} block) via {{#get}} (L2)'
+        );
+    });
+
+    it('passes inline partials declared in a partial block body to its partial', async function () {
+        const output = await runCheck('partial-block-inline');
+
+        expect(output.results.fail).toEqual({});
+        expect(output.results.pass).toEqual([queryRuleCode, asyncRuleCode]);
+    });
+
+    it('checks a partial referenced only from an inline partial nothing renders', async function () {
+        const output = await runCheck('helper-rendered-partial');
+
+        expect(Object.keys(output.results.fail)).toEqual([queryRuleCode]);
+        expect(output.results.fail[queryRuleCode].failures[0].message).toContain(
+            'partials/navigation.hbs → partials/navigation.hbs via {{#get}} (L1)'
+        );
+    });
+
+    it('does not treat context paths such as {{#this.get}} as async helpers', async function () {
+        const output = await runCheck('scoped-helper-path');
+
+        expect(output.results.fail).toEqual({});
+        expect(output.results.pass).toEqual([queryRuleCode, asyncRuleCode]);
+    });
+
     it('reports both rules as non-fatal errors', async function () {
         const queryTheme = format(await runCheck('get-self-include'), {checkVersion: 'v6'});
         const asyncTheme = format(await runCheck('prev-post-self-include'), {checkVersion: 'v6'});

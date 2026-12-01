@@ -2,7 +2,7 @@ const _ = require('lodash');
 const Handlebars = require('handlebars');
 const spec = require('../specs');
 const {versions, normalizePath} = require('../utils');
-const {asyncHelpers, asyncQueryHelpers, getNodeName} = require('../ast-linter/helpers');
+const {asyncHelpers, asyncQueryHelpers} = require('../ast-linter/helpers');
 
 // Cycles where a hop sits inside a helper that queries fresh data ({{#get}}, {{#collection}})
 const queryRuleCode = 'GS140-NO-RECURSIVE-PARTIAL-IN-GET';
@@ -11,6 +11,14 @@ const queryRuleCode = 'GS140-NO-RECURSIVE-PARTIAL-IN-GET';
 // cycle fails the render. Neither is fatal because a cycle can still be guarded
 // by data that changes per level, which static analysis can't rule out.
 const asyncRuleCode = 'GS140-NO-RECURSIVE-PARTIAL-IN-ASYNC-HELPER';
+
+// Scope key holding the body `{{> @partial-block}}` renders
+const PARTIAL_BLOCK = '@partial-block';
+
+// Inline partials can be passed down through many partials, so the number of
+// (node, partials in scope) states is bounded only by the theme. Stop exploring
+// past this many states rather than risk a slow check
+const MAX_STATES = 10000;
 
 function isQueryHelper(helperName) {
     return asyncQueryHelpers.includes(helperName);
@@ -31,26 +39,43 @@ function isInlinePartialDeclaration(node) {
         && node.params[0].type === 'StringLiteral';
 }
 
+// Statements whose body only renders later, if at all: an inline partial's
+// body when it's included, a partial block's body through {{> @partial-block}}
+function isDeferredBody(node) {
+    return isInlinePartialBlock(node) || node.type === 'PartialBlockStatement';
+}
+
+// A partial name that can be resolved statically: not `{{> (lookup ...)}}` or
+// `{{> @custom.name}}`, apart from `{{> @partial-block}}`
+function isStaticPartialName(name) {
+    return name.type !== 'SubExpression' && (!name.data || name.original === PARTIAL_BLOCK);
+}
+
 function getAsyncHelperName(node) {
-    // Literal block paths ({{#"name"}}) can't name a helper
-    if (node.type !== 'BlockStatement' || node.path.type !== 'PathExpression') {
+    // Handlebars only calls a helper for a plain name: {{#this.get}}, {{#../get}}
+    // and {{#@get}} look the name up in the context or data instead
+    if (node.type !== 'BlockStatement'
+        || node.path.type !== 'PathExpression'
+        || node.path.data
+        || !Handlebars.AST.helpers.simpleId(node.path)) {
         return null;
     }
 
-    const name = getNodeName(node);
+    const name = node.path.parts[0];
     return asyncHelpers.includes(name) ? name : null;
 }
 
 /**
- * Walks one template and records its inline partial declarations and its
- * `{{> partial}}` includes, each with the AST ancestors needed to work out
- * scope later. Dynamic partial names (`{{> (concat ...)}}`) and
- * `{{> @partial-block}}` can't be resolved statically and are skipped.
+ * Walks one template and records its inline partial declarations, partial
+ * blocks and `{{> partial}}` includes, each with the AST ancestors needed to
+ * work out scope later. Dynamic partial names (`{{> (concat ...)}}`) can't be
+ * resolved statically and are skipped.
  */
 class IncludeCollector extends Handlebars.Visitor {
     constructor() {
         super();
         this.declarations = [];
+        this.partialBlocks = [];
         this.includes = [];
     }
 
@@ -75,24 +100,29 @@ class IncludeCollector extends Handlebars.Visitor {
     }
 
     PartialBlockStatement(node) {
-        this.recordInclude(node);
+        if (this.recordInclude(node)) {
+            this.partialBlocks.push(node);
+        }
         Handlebars.Visitor.prototype.PartialBlockStatement.call(this, node);
     }
 
     recordInclude(node) {
-        if (node.name.type === 'SubExpression' || (node.name.type === 'PathExpression' && node.name.data)) {
-            return;
+        if (!isStaticPartialName(node.name)) {
+            return false;
         }
 
         const parents = this.parents.slice();
-        // An include inside an inline partial's body only runs when that inline
-        // partial is rendered, so it belongs to the inline partial, and only the
-        // async helpers between the include and that body count
-        const ownerIndex = parents.findIndex(isInlinePartialBlock);
+        // An include inside a deferred body only runs when that body renders, so
+        // it belongs to the body, and only the async helpers inside it count
+        const ownerIndex = parents.findIndex(isDeferredBody);
+        const owner = ownerIndex === -1 ? null : parents[ownerIndex];
 
-        // There's no telling when an inline partial with a dynamic name renders
-        if (ownerIndex !== -1 && !isInlinePartialDeclaration(parents[ownerIndex])) {
-            return;
+        // There's no telling when the body of an inline partial or partial block
+        // with a dynamic name renders
+        if (owner && (isInlinePartialBlock(owner)
+            ? !isInlinePartialDeclaration(owner)
+            : !isStaticPartialName(owner.name))) {
+            return false;
         }
 
         const enclosing = ownerIndex === -1 ? parents : parents.slice(0, ownerIndex);
@@ -101,24 +131,21 @@ class IncludeCollector extends Handlebars.Visitor {
             name: String(node.name.original),
             node,
             parents,
-            owner: ownerIndex === -1 ? null : parents[ownerIndex],
+            owner,
             asyncHelpers: _.uniq(enclosing.map(getAsyncHelperName).filter(Boolean))
         });
+
+        return true;
     }
 }
-
-// Inline partials can be passed down through many partials, so the number of
-// (node, inherited inline partials) states is bounded only by the theme. Stop
-// exploring past this many states rather than risk a slow check
-const MAX_STATES = 10000;
 
 /**
  * The inline partials declared around an include, by name: the innermost
  * declaration wins, and the last one when a block declares the same name twice.
- * For an include inside an inline partial's body, only declarations inside that
- * body count; everything else reaches it from whoever renders the inline partial.
+ * For an include inside a deferred body, only declarations inside that body
+ * count; everything else reaches it from wherever the body renders.
  */
-function getLocalInlinePartials(include, declarations, inlineIds) {
+function getLocalInlinePartials(include, declarations, nodeIds) {
     const boundary = include.owner ? include.parents.indexOf(include.owner) : include.parents.length;
     const local = new Map();
     const depths = new Map();
@@ -131,7 +158,7 @@ function getLocalInlinePartials(include, declarations, inlineIds) {
         }
 
         if (!local.has(declaration.name) || depth <= depths.get(declaration.name)) {
-            local.set(declaration.name, inlineIds.get(declaration.node));
+            local.set(declaration.name, nodeIds.get(declaration.node));
             depths.set(declaration.name, depth);
         }
     });
@@ -140,10 +167,10 @@ function getLocalInlinePartials(include, declarations, inlineIds) {
 }
 
 /**
- * Parses every template into graph nodes: one per file, plus one per inline
- * partial (`{{#*inline "name"}}`), which can shadow a file partial of the same
- * name and can include partials itself. Each node lists the includes it renders,
- * with the inline partials declared around each one.
+ * Parses every template into graph nodes: one per file, one per inline partial
+ * (`{{#*inline "name"}}`), which can shadow a file partial of the same name, and
+ * one per partial block body (`{{#> layout}}body{{/layout}}`). Each node lists
+ * the includes it renders, with the inline partials declared around each one.
  */
 function parseTemplates(theme) {
     const nodes = new Map();
@@ -158,27 +185,45 @@ function parseTemplates(theme) {
         collector.accept(themeFile.parsed.ast);
 
         const fileNode = {id: file, file, label: file, includes: []};
-        const inlineIds = new Map();
+        const nodeIds = new Map();
         nodes.set(file, fileNode);
 
+        function addNode(astNode, kind, name, label) {
+            const {line, column} = astNode.loc.start;
+            const id = `${file}#${kind}:${line}:${column}`;
+            nodeIds.set(astNode, id);
+            nodes.set(id, {id, file, kind, name, label: `${file} (${label})`, includes: []});
+        }
+
         collector.declarations.forEach((declaration) => {
-            const {line, column} = declaration.node.loc.start;
-            const id = `${file}#inline:${declaration.name}:${line}:${column}`;
-            inlineIds.set(declaration.node, id);
-            nodes.set(id, {id, file, label: `${file} (inline "${declaration.name}")`, includes: []});
+            addNode(declaration.node, 'inline', declaration.name, `inline "${declaration.name}"`);
+        });
+
+        collector.partialBlocks.forEach((block) => {
+            addNode(block, 'block', block.name.original, `{{#> ${block.name.original}}} block`);
         });
 
         collector.includes.forEach((include) => {
-            const owner = include.owner ? nodes.get(inlineIds.get(include.owner)) : fileNode;
-
-            owner.includes.push({
+            const owner = include.owner ? nodes.get(nodeIds.get(include.owner)) : fileNode;
+            const entry = {
                 file,
                 name: include.name,
-                local: getLocalInlinePartials(include, collector.declarations, inlineIds),
+                local: getLocalInlinePartials(include, collector.declarations, nodeIds),
                 asyncHelpers: include.asyncHelpers,
                 line: include.node.loc && include.node.loc.start.line,
                 column: include.node.loc && include.node.loc.start.column
-            });
+            };
+
+            if (include.node.type === 'PartialBlockStatement') {
+                // Handlebars passes the inline partials declared at the top of
+                // the body into the partial it renders (not ones nested deeper)
+                entry.body = nodeIds.get(include.node);
+                entry.bodyDeclarations = new Map(collector.declarations
+                    .filter(declaration => declaration.program === include.node.program)
+                    .map(declaration => [declaration.name, nodeIds.get(declaration.node)]));
+            }
+
+            owner.includes.push(entry);
         });
     });
 
@@ -191,16 +236,38 @@ function getPartialName(file) {
 }
 
 /**
- * Where rendering can start with no inline partials inherited from a caller:
- * templates, and partials no other file includes by name. Those are rendered
- * dynamically, by Ghost's own helpers ({{navigation}}, {{pagination}}), or
- * not at all. A partial that other files include is only explored from those
- * includes, so it resolves names with the inline partials its callers pass down.
+ * Where rendering can start with no partials inherited from a caller: templates,
+ * and partials no other file includes by name. Those are rendered dynamically,
+ * by Ghost's own helpers ({{navigation}}, {{pagination}}), or not at all. A
+ * partial that other files include is only explored from those includes, so it
+ * resolves names with the inline partials its callers pass down.
+ *
+ * References from an inline partial that nothing includes don't count, since
+ * that body never renders.
  */
 function getRoots(nodes) {
+    // Partial name -> nodes that include it
+    const referrers = new Map();
     const includedNames = new Set();
 
     nodes.forEach((node) => {
+        node.includes.forEach((include) => {
+            if (!referrers.has(include.name)) {
+                referrers.set(include.name, new Set());
+            }
+            referrers.get(include.name).add(node.id);
+        });
+    });
+
+    function isRendered(node) {
+        return node.kind !== 'inline' || [...(referrers.get(node.name) || [])].some(id => id !== node.id);
+    }
+
+    nodes.forEach((node) => {
+        if (!isRendered(node)) {
+            return;
+        }
+
         node.includes.forEach((include) => {
             const name = normalizePath(include.name);
 
@@ -223,16 +290,25 @@ function getScopeKey(scope) {
 }
 
 /**
- * Builds the include graph as Handlebars resolves it. Handlebars passes every
- * inline partial in scope at an include into the partial it renders, so the
- * same file can resolve a name differently depending on its caller. Each graph
- * state is a node plus the inline partials it inherited; an include resolves to
- * an inline partial declared around it, then an inherited one, then the file
- * partial. Includes that resolve to none of these are skipped.
+ * Builds the include graph as Handlebars resolves it. Each graph state is a node
+ * plus the partials in scope when it renders:
+ *
+ * - Handlebars passes every inline partial in scope at an include into the
+ *   partial it renders, so the same file can resolve a name differently
+ *   depending on its caller. An include resolves to an inline partial declared
+ *   around it, then one in scope from the caller, then the file partial.
+ * - A partial block (`{{#> layout}}body{{/layout}}`) renders `layout` with the
+ *   body's top-level inline partials added, and its body only renders where
+ *   `layout` (or a partial it renders) includes `{{> @partial-block}}`. The
+ *   body resolves names with the scope at the partial block. When `layout`
+ *   doesn't exist, the body renders in its place.
+ *
+ * Includes that resolve to nothing are skipped.
  */
 function buildIncludeGraph(theme) {
     const nodes = parseTemplates(theme);
     const states = new Map();
+    const partialBlocks = new Map();
     const queue = [];
     const includes = [];
 
@@ -251,6 +327,30 @@ function buildIncludeGraph(theme) {
         return key;
     }
 
+    function resolve(include, scope) {
+        if (include.name === PARTIAL_BLOCK) {
+            const partialBlock = partialBlocks.get(scope.get(PARTIAL_BLOCK));
+            return partialBlock ? [partialBlock.body, partialBlock.scope] : null;
+        }
+
+        const filePartial = `partials/${normalizePath(include.name)}.hbs`;
+        const target = scope.get(include.name) || (nodes.has(filePartial) ? filePartial : null);
+
+        if (!include.body) {
+            return target ? [target, scope] : null;
+        }
+
+        // A partial block whose partial doesn't exist renders its body instead
+        if (!target) {
+            return [include.body, scope];
+        }
+
+        const token = `${include.body}\u0001${getScopeKey(scope)}`;
+        partialBlocks.set(token, {body: include.body, scope});
+
+        return [target, new Map([...scope, ...include.bodyDeclarations, [PARTIAL_BLOCK, token]])];
+    }
+
     getRoots(nodes).forEach(root => visit(root, new Map()));
 
     while (queue.length) {
@@ -258,15 +358,8 @@ function buildIncludeGraph(theme) {
         const {node, scope: inherited} = states.get(source);
 
         nodes.get(node).includes.forEach((include) => {
-            const scope = new Map([...inherited, ...include.local]);
-            const filePartial = `partials/${normalizePath(include.name)}.hbs`;
-            const targetNode = scope.get(include.name) || (nodes.has(filePartial) ? filePartial : null);
-
-            if (!targetNode) {
-                return;
-            }
-
-            const target = visit(targetNode, scope);
+            const resolved = resolve(include, new Map([...inherited, ...include.local]));
+            const target = resolved && visit(...resolved);
 
             if (target) {
                 includes.push({...include, source, target});

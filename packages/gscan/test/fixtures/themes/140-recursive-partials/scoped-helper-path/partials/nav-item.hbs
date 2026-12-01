@@ -1,0 +1,4 @@
+{{#if children}}
+    {{#this.get}}{{> nav-item}}{{/this.get}}
+    {{#each children}}{{#../get}}{{> nav-item}}{{/../get}}{{/each}}
+{{/if}}
