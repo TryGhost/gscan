@@ -1,0 +1,5 @@
+<section class="related">
+    {{#get "posts" filter="featured:true" limit="2"}}
+        {{> related-item}}
+    {{/get}}
+</section>

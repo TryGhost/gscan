@@ -1,5 +1,32 @@
 const {AST} = require('handlebars');
 
+/**
+ * Ghost frontend helpers registered as async (`module.exports.async = true` in
+ * ghost/core/core/frontend/helpers). `next_post` is registered as an alias of
+ * `prev_post`. Keep this list in sync with Ghost.
+ */
+const asyncHelpers = [
+    'collection',
+    'comments',
+    'content_api_key',
+    'get',
+    'ghost_head',
+    'next_post',
+    'prev_post',
+    'recommendations',
+    'total_members',
+    'total_paid_members'
+];
+
+/**
+ * Async helpers that query the Content API for a fresh result set every time
+ * their block renders. Recursion through one of these never runs out of data.
+ */
+const asyncQueryHelpers = [
+    'collection',
+    'get'
+];
+
 function getPartialName(node) {
     return node.name.original;
 }
@@ -109,7 +136,24 @@ function transformLiteralToPath(sexpr) {
     }
 }
 
+/**
+ * Names of the async block helpers that enclose a node, innermost first.
+ *
+ * @param {Object[]} parents - Handlebars.Visitor `parents` array for the node
+ * @returns {string[]}
+ */
+function getEnclosingAsyncHelpers(parents = []) {
+    return parents
+        // Literal block paths ({{#"name"}}) can't name a helper we care about
+        .filter(parent => parent.type === 'BlockStatement' && parent.path && parent.path.type === 'PathExpression')
+        .map(parent => getNodeName(parent))
+        .filter(name => asyncHelpers.includes(name));
+}
+
 module.exports = {
+    asyncHelpers,
+    asyncQueryHelpers,
+    getEnclosingAsyncHelpers,
     getNodeName,
     getPartialName,
     logNode,

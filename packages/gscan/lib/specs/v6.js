@@ -60,6 +60,24 @@ let rules = {
         fatal: true,
         rule: 'Templates must not recursively inherit layouts',
         details: oneLineTrim`Remove recursive layout inheritance such as <code>{{!&lt; default}}</code> from <code>default.hbs</code>. A template cannot inherit from itself, directly or through another layout, because it can cause rendering to recurse indefinitely.`
+    },
+    'GS140-NO-RECURSIVE-PARTIAL-IN-GET': {
+        level: 'error',
+        rule: 'Partials must not include themselves inside <code>{{#get}}</code> or <code>{{#collection}}</code>',
+        details: oneLineTrim`A partial includes itself, directly or through other partials, from inside a <code>{{#get}}</code> or <code>{{#collection}}</code> block.
+        Each block fetches fresh data, renders, includes the partial again and starts the next fetch, so the data never runs out.
+        Ghost stops the render with an <code>ASYNC_HELPER_DEPTH_EXCEEDED</code> error once async helpers nest too deeply; with that limit turned off, the page never finishes rendering.
+        Move the <code>{{#get}}</code> into the template that includes the partial, and pass the data the partial needs as a parameter instead.<br>
+        Find more information about the <code>{{#get}}</code> helper <a href="${docsBaseUrl}helpers/functional/get/" target=_blank>here</a>.`,
+        helper: '{{#get}}'
+    },
+    'GS140-NO-RECURSIVE-PARTIAL-IN-ASYNC-HELPER': {
+        level: 'error',
+        rule: 'Partials must not include themselves inside async helpers such as <code>{{#prev_post}}</code>',
+        details: oneLineTrim`A partial includes itself, directly or through other partials, from inside an async block helper such as <code>{{#prev_post}}</code> or <code>{{#next_post}}</code>.
+        Each level waits for another lookup before it can render, one level per post.
+        Ghost stops the render with an <code>ASYNC_HELPER_DEPTH_EXCEEDED</code> error once async helpers nest too deeply, so the page fails on any site with more posts than that limit; with the limit turned off, every render walks the whole post archive.
+        Render the related content without including the same partial again.`
     }
 };
 

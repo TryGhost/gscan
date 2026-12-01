@@ -1,0 +1,7 @@
+<article class="card">
+    {{#get "posts" limit="3"}}
+        {{#foreach posts}}
+            {{> card}}
+        {{/foreach}}
+    {{/get}}
+</article>

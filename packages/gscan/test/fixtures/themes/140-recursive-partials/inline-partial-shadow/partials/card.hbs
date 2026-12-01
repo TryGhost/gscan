@@ -1,0 +1,4 @@
+{{#*inline "card"}}<article>{{title}}</article>{{/inline}}
+{{#get "posts" limit="3"}}
+    {{#foreach posts}}{{> card}}{{/foreach}}
+{{/get}}

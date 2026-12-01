@@ -532,7 +532,7 @@ describe('Checker', function () {
                 {file: 'README.md', normalizedFile: 'README.md', ext: '.md', symlink: false}
             ]);
 
-            expect(theme.results.pass).toHaveLength(126);
+            expect(theme.results.pass).toHaveLength(128);
             expect(theme.results.pass).toEqual([
                 'GS001-DEPR-PURL',
                 'GS001-DEPR-MD',
@@ -659,7 +659,9 @@ describe('Checker', function () {
                 'GS090-NO-LIMIT-ALL-IN-GET-HELPER',
                 'GS090-NO-LIMIT-OVER-100-IN-GET-HELPER',
                 'GS120-NO-UNKNOWN-GLOBALS',
-                'GS130-NO-RECURSIVE-LAYOUT'
+                'GS130-NO-RECURSIVE-LAYOUT',
+                'GS140-NO-RECURSIVE-PARTIAL-IN-GET',
+                'GS140-NO-RECURSIVE-PARTIAL-IN-ASYNC-HELPER'
             ]);
 
             utils.assertObjectKeys(theme.results.fail,
@@ -694,7 +696,7 @@ describe('Checker', function () {
             ]);
 
             // Short version of test above
-            expect(theme.results.pass).toHaveLength(126);
+            expect(theme.results.pass).toHaveLength(128);
             expect(theme.checkedVersion).toEqual('6.x');
         });
     });
@@ -709,7 +711,7 @@ describe('Checker', function () {
             ]);
 
             // Should default to v6 behavior
-            expect(theme.results.pass).toHaveLength(126);
+            expect(theme.results.pass).toHaveLength(128);
             expect(theme.checkedVersion).toEqual('6.x');
         });
     });
