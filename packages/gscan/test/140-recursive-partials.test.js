@@ -100,7 +100,7 @@ describe('140 Recursive partials', function () {
         await expectPass('async-no-cycle');
     });
 
-    it('does not treat context paths such as {{#this.get}} as async helpers', async function () {
+    it('does not treat context paths or block parameters named like async helpers as helpers', async function () {
         await expectPass('scoped-helper-path');
     });
 
@@ -112,6 +112,10 @@ describe('140 Recursive partials', function () {
     // partial its caller renders, so includes of that name aren't followed
     it('does not follow names declared as inline partials', async function () {
         await expectPass('inline-from-caller');
+    });
+
+    it('does not follow any include when an inline partial has a dynamic name', async function () {
+        await expectPass('dynamic-inline-shadow');
     });
 
     it('ignores includes inside inline partial bodies', async function () {

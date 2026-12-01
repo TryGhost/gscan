@@ -20,7 +20,8 @@ function hopKey(source, target) {
     return `${source}\0${target}`;
 }
 
-function getAsyncHelperName(node) {
+// Called with each of a node's ancestors, innermost first
+function getAsyncHelperName(node, index, parents) {
     // Handlebars only calls a helper for a plain name: {{#this.get}}, {{#../get}}
     // and {{#@get}} look the name up in the context or data instead
     if (node.type !== 'BlockStatement'
@@ -31,7 +32,11 @@ function getAsyncHelperName(node) {
     }
 
     const name = node.path.parts[0];
-    return asyncHelpers.includes(name) ? name : null;
+    // A block parameter of the same name ({{#each items as |get|}}) shadows the helper
+    const isBlockParam = parents.slice(index + 1)
+        .some(parent => parent.type === 'Program' && (parent.blockParams || []).includes(name));
+
+    return asyncHelpers.includes(name) && !isBlockParam ? name : null;
 }
 
 // The body of an inline partial ({{#*inline}}) or a partial block
@@ -50,12 +55,17 @@ class IncludeCollector extends Handlebars.Visitor {
     constructor() {
         super();
         this.inlinePartials = [];
+        this.hasDynamicInlinePartial = false;
         this.includes = [];
     }
 
     DecoratorBlock(node) {
-        if (node.path.original === 'inline' && node.params.length > 0 && node.params[0].type === 'StringLiteral') {
-            this.inlinePartials.push(node.params[0].value);
+        if (node.path.original === 'inline') {
+            if (node.params.length > 0 && node.params[0].type === 'StringLiteral') {
+                this.inlinePartials.push(node.params[0].value);
+            } else {
+                this.hasDynamicInlinePartial = true;
+            }
         }
 
         Handlebars.Visitor.prototype.DecoratorBlock.call(this, node);
@@ -95,8 +105,9 @@ class IncludeCollector extends Handlebars.Visitor {
  * rather than report ones that don't happen. Handlebars passes inline partials
  * down into the partials an include renders, so an inline partial declared
  * anywhere in the theme can stand in for a file partial of the same name,
- * depending on the caller: includes of those names aren't followed. Includes
- * inside inline partial and partial block bodies are skipped too. The runtime
+ * depending on the caller: includes of those names aren't followed, and none
+ * are followed if an inline partial has a dynamic name. Includes inside inline
+ * partial and partial block bodies are skipped too. The runtime
  * depth cap in express-hbs still stops any cycle this misses.
  */
 function getPartialIncludes(theme) {
@@ -107,6 +118,12 @@ function getPartialIncludes(theme) {
             collector.accept(themeFile.parsed.ast);
             return {file: themeFile.normalizedFile, collector};
         });
+
+    // An inline partial with a dynamic name ({{#*inline @custom.name}}) could
+    // stand in for any partial, so none of the theme's includes can be trusted
+    if (templates.some(({collector}) => collector.hasDynamicInlinePartial)) {
+        return [];
+    }
 
     const files = new Set(templates.map(({file}) => file));
     const inlinePartials = new Set(_.flatMap(templates, ({collector}) => collector.inlinePartials));
