@@ -1,0 +1,6 @@
+{{#if @custom.show_teaser}}
+    {{#*inline "card"}}<p>teaser</p>{{/inline}}
+{{/if}}
+{{#get "posts" limit="3"}}
+    {{#foreach posts}}{{> card}}{{/foreach}}
+{{/get}}

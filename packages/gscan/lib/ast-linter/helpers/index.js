@@ -136,24 +136,9 @@ function transformLiteralToPath(sexpr) {
     }
 }
 
-/**
- * Names of the async block helpers that enclose a node, innermost first.
- *
- * @param {Object[]} parents - Handlebars.Visitor `parents` array for the node
- * @returns {string[]}
- */
-function getEnclosingAsyncHelpers(parents = []) {
-    return parents
-        // Literal block paths ({{#"name"}}) can't name a helper we care about
-        .filter(parent => parent.type === 'BlockStatement' && parent.path && parent.path.type === 'PathExpression')
-        .map(parent => getNodeName(parent))
-        .filter(name => asyncHelpers.includes(name));
-}
-
 module.exports = {
     asyncHelpers,
     asyncQueryHelpers,
-    getEnclosingAsyncHelpers,
     getNodeName,
     getPartialName,
     logNode,

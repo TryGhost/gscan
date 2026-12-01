@@ -1,9 +1,9 @@
 const Rule = require('./base');
-const {getPartialName, getEnclosingAsyncHelpers} = require('../helpers');
+const {getPartialName} = require('../helpers');
 const {normalizePath} = require('../../utils');
 
 module.exports = class MarkUsedPartials extends Rule {
-    _markUsedPartials(node, visitor) {
+    _markUsedPartials(node) {
         const nodeName = getPartialName(node);
 
         if (nodeName) {
@@ -12,8 +12,7 @@ module.exports = class MarkUsedPartials extends Rule {
                 normalizedName: normalizePath(nodeName),
                 type: node.type,
                 loc: node.loc,
-                parameters: node.params ? node.params.map(p => p.original) : null,
-                asyncHelpers: getEnclosingAsyncHelpers(visitor && visitor.parents)
+                parameters: node.params ? node.params.map(p => p.original) : null
             });
         }
     }

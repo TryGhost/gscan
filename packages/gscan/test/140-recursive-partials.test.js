@@ -92,6 +92,48 @@ describe('140 Recursive partials', function () {
         expect(output.results.pass).toEqual([queryRuleCode, asyncRuleCode]);
     });
 
+    it('follows the file partial when a same-named inline partial is out of scope', async function () {
+        const output = await runCheck('inline-out-of-scope');
+
+        expect(Object.keys(output.results.fail)).toEqual([queryRuleCode]);
+
+        const failures = output.results.fail[queryRuleCode].failures;
+        expect(failures).toHaveLength(1);
+        expect(failures[0]).toMatchObject({ref: 'partials/card.hbs', line: 5});
+        expect(failures[0].message).toContain('partials/card.hbs → partials/card.hbs via {{#get}} (L5)');
+    });
+
+    it('ignores includes inside inline partials that are never rendered', async function () {
+        const output = await runCheck('inline-unused-definition');
+
+        expect(output.results.fail).toEqual({});
+        expect(output.results.pass).toEqual([queryRuleCode, asyncRuleCode]);
+    });
+
+    it('flags a cycle through a rendered inline partial', async function () {
+        const output = await runCheck('inline-partial-cycle');
+
+        expect(Object.keys(output.results.fail)).toEqual([queryRuleCode]);
+
+        const failures = output.results.fail[queryRuleCode].failures;
+        expect(failures).toHaveLength(1);
+        expect(failures[0]).toMatchObject({ref: 'partials/card.hbs', line: 2});
+        expect(failures[0].message).toContain(
+            'partials/card.hbs (inline "related") → partials/card.hbs → partials/card.hbs (inline "related") via {{#get}} (L2)'
+        );
+    });
+
+    it('flags a rendered inline partial that includes itself inside {{#get}}', async function () {
+        const output = await runCheck('inline-self-include');
+
+        expect(Object.keys(output.results.fail)).toEqual([queryRuleCode]);
+
+        const failures = output.results.fail[queryRuleCode].failures;
+        expect(failures).toHaveLength(1);
+        expect(failures[0]).toMatchObject({ref: 'index.hbs', line: 2});
+        expect(failures[0].message).toContain('index.hbs (inline "feed") → index.hbs (inline "feed") via {{#get}} (L2)');
+    });
+
     it('does not follow includes that resolve to an inline partial', async function () {
         const output = await runCheck('inline-partial-shadow');
 
