@@ -296,6 +296,28 @@ describe('140 Recursive partials', function () {
         );
     });
 
+    it('flags a cycle through a partial block whose body is never rendered', async function () {
+        const output = await runCheck('partial-block-unused-body');
+
+        expect(Object.keys(output.results.fail)).toEqual([queryRuleCode]);
+
+        const failures = output.results.fail[queryRuleCode].failures;
+        expect(failures).toHaveLength(1);
+        expect(failures[0].message).toContain(
+            'partials/wrapper.hbs → partials/card.hbs → partials/wrapper.hbs via {{#get}} (L1)'
+        );
+    });
+
+    it('follows a partial block body rendered through a nested layout', async function () {
+        const output = await runCheck('partial-block-nested-layouts');
+
+        expect(Object.keys(output.results.fail)).toEqual([queryRuleCode]);
+        expect(output.results.fail[queryRuleCode].failures[0].message).toContain(
+            'partials/card.hbs ({{#> outer}} block) → partials/card.hbs → partials/outer.hbs → partials/inner.hbs'
+            + ' → partials/outer.hbs ({{#> inner}} block) → partials/card.hbs ({{#> outer}} block) via {{#get}} (L2)'
+        );
+    });
+
     it('passes inline partials declared in a partial block body to its partial', async function () {
         const output = await runCheck('partial-block-inline');
 

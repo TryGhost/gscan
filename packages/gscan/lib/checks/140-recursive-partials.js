@@ -54,6 +54,14 @@ function isStaticPartialName(name) {
     return name.type !== 'SubExpression' && (!name.data || name.original === PARTIAL_BLOCK);
 }
 
+// The body of an inline partial or partial block with a dynamic name: there's
+// no telling when it renders
+function isDynamicBody(node) {
+    return isInlinePartialBlock(node)
+        ? !isInlinePartialDeclaration(node)
+        : node.type === 'PartialBlockStatement' && !isStaticPartialName(node.name);
+}
+
 function getAsyncHelperName(node) {
     // Handlebars only calls a helper for a plain name: {{#this.get}}, {{#../get}}
     // and {{#@get}} look the name up in the context or data instead
@@ -120,11 +128,9 @@ class IncludeCollector extends Handlebars.Visitor {
         const ownerIndex = parents.findIndex(isDeferredBody);
         const owner = ownerIndex === -1 ? null : parents[ownerIndex];
 
-        // There's no telling when the body of an inline partial or partial block
-        // with a dynamic name renders
-        if (owner && (isInlinePartialBlock(owner)
-            ? !isInlinePartialDeclaration(owner)
-            : !isStaticPartialName(owner.name))) {
+        // Skip everything inside a dynamically named body, however deeply nested;
+        // the bodies inside it aren't recorded either
+        if (parents.some(isDynamicBody)) {
             return false;
         }
 
@@ -288,6 +294,52 @@ function getRoots(nodes) {
         .map(node => node.id);
 }
 
+/**
+ * Nodes that can render `{{> @partial-block}}` for the partial block bound when
+ * they render: directly, through a partial they include, or through the body of
+ * a partial block they render (which runs with the outer binding). A partial
+ * block's own partial gets a new binding, so it doesn't count. Matches partials
+ * by name, so it may include more nodes than can actually render one, never fewer.
+ */
+function getPartialBlockUsers(nodes) {
+    const inlineByName = new Map();
+
+    nodes.forEach((node) => {
+        if (node.kind === 'inline') {
+            inlineByName.set(node.name, (inlineByName.get(node.name) || []).concat(node.id));
+        }
+    });
+
+    const users = new Set();
+    let changed = true;
+
+    function usesPartialBlock(include) {
+        if (include.name === PARTIAL_BLOCK) {
+            return true;
+        }
+
+        if (include.body) {
+            return users.has(include.body);
+        }
+
+        const candidates = (inlineByName.get(include.name) || []).concat(`partials/${normalizePath(include.name)}.hbs`);
+        return candidates.some(id => users.has(id));
+    }
+
+    while (changed) {
+        changed = false;
+
+        nodes.forEach((node) => {
+            if (!users.has(node.id) && node.includes.some(usesPartialBlock)) {
+                users.add(node.id);
+                changed = true;
+            }
+        });
+    }
+
+    return users;
+}
+
 function getScopeKey(scope) {
     return [...scope.entries()].sort().map(entry => entry.join('=')).join('\0');
 }
@@ -310,6 +362,7 @@ function getScopeKey(scope) {
  */
 function buildIncludeGraph(theme) {
     const nodes = parseTemplates(theme);
+    const partialBlockUsers = getPartialBlockUsers(nodes);
     const states = new Map();
     const partialBlocks = new Map();
     const queue = [];
@@ -317,7 +370,21 @@ function buildIncludeGraph(theme) {
     // First node the cap stopped the check from exploring
     let truncatedAt = null;
 
-    function visit(nodeId, scope) {
+    // A partial block binding only matters to nodes that can render it. Dropping
+    // it everywhere else keeps states from growing a new binding on every pass
+    // through a partial block whose body is never rendered
+    function withoutUnusedPartialBlock(nodeId, scope) {
+        if (!scope.has(PARTIAL_BLOCK) || partialBlockUsers.has(nodeId)) {
+            return scope;
+        }
+
+        const trimmed = new Map(scope);
+        trimmed.delete(PARTIAL_BLOCK);
+        return trimmed;
+    }
+
+    function visit(nodeId, fullScope) {
+        const scope = withoutUnusedPartialBlock(nodeId, fullScope);
         const key = `${nodeId}\0${getScopeKey(scope)}`;
 
         if (!states.has(key)) {
@@ -351,8 +418,9 @@ function buildIncludeGraph(theme) {
             return [include.body, scope];
         }
 
-        const token = `${include.body}\u0001${getScopeKey(scope)}`;
-        partialBlocks.set(token, {body: include.body, scope});
+        const bodyScope = withoutUnusedPartialBlock(include.body, scope);
+        const token = `${include.body}\u0001${getScopeKey(bodyScope)}`;
+        partialBlocks.set(token, {body: include.body, scope: bodyScope});
 
         return [target, new Map([...scope, ...include.bodyDeclarations, [PARTIAL_BLOCK, token]])];
     }
