@@ -1,0 +1,7 @@
+{{#*inline "card-list"}}
+    {{#get "posts" limit="3"}}{{#foreach posts}}{{> card}}{{/foreach}}{{/get}}
+{{/inline}}
+{{#*inline "feed"}}
+    {{#get "posts" limit="1"}}{{> feed}}{{/get}}
+{{/inline}}
+<article>{{title}}</article>

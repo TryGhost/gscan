@@ -1,5 +1,32 @@
 const {AST} = require('handlebars');
 
+/**
+ * Ghost frontend helpers registered as async (`module.exports.async = true` in
+ * ghost/core/core/frontend/helpers). `next_post` is registered as an alias of
+ * `prev_post`. Keep this list in sync with Ghost.
+ */
+const asyncHelpers = [
+    'collection',
+    'comments',
+    'content_api_key',
+    'get',
+    'ghost_head',
+    'next_post',
+    'prev_post',
+    'recommendations',
+    'total_members',
+    'total_paid_members'
+];
+
+/**
+ * Async helpers that query the Content API for a fresh result set every time
+ * their block renders. Recursion through one of these never runs out of data.
+ */
+const asyncQueryHelpers = [
+    'collection',
+    'get'
+];
+
 function getPartialName(node) {
     return node.name.original;
 }
@@ -110,6 +137,8 @@ function transformLiteralToPath(sexpr) {
 }
 
 module.exports = {
+    asyncHelpers,
+    asyncQueryHelpers,
     getNodeName,
     getPartialName,
     logNode,

@@ -1,0 +1,10 @@
+<li>
+    {{label}}
+    {{#if children}}
+        <ul>
+            {{#foreach children}}
+                {{> nav-item}}
+            {{/foreach}}
+        </ul>
+    {{/if}}
+</li>

@@ -1,0 +1,5 @@
+{{#get "posts" filter="featured:true" limit="3"}}
+    {{#foreach posts}}
+        {{> post-card}}
+    {{/foreach}}
+{{/get}}

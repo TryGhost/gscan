@@ -1,0 +1,11 @@
+{{#*inline @custom.card_partial}}
+    {{#get "posts" limit="1"}}{{> dynamic}}{{/get}}
+{{/inline}}
+{{#> @custom.wrapper_partial}}
+    {{#get "posts" limit="1"}}{{> dynamic}}{{/get}}
+    {{#> wrapper}}{{#get "posts" limit="1"}}{{> dynamic}}{{/get}}{{/wrapper}}
+{{/@custom.wrapper_partial}}
+{{#get "posts" limit="3"}}
+    {{> (concat "dyn" "amic")}}
+    {{> (lookup @custom "card_partial")}}
+{{/get}}
