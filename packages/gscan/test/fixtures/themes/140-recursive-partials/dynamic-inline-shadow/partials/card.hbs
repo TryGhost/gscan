@@ -1,0 +1,2 @@
+{{#*inline @custom.card_partial}}<p>{{title}}</p>{{/inline}}
+{{#get "posts" limit="3"}}{{#foreach posts}}{{> card}}{{/foreach}}{{/get}}
