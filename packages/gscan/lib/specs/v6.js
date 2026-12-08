@@ -67,9 +67,7 @@ let rules = {
     'GS140-NO-LARGE-TEMPLATE-SECTION': {
         level: 'warning',
         rule: `Use at most ${MAX_TEMPLATE_SECTION_STATEMENTS} helpers, blocks or partials in one template section`,
-        details: oneLineTrim`Handlebars compiles each section of a template (the top level of a file, and the inside of each block such as <code>{{#if}}</code> or <code>{{#has}}</code>) into one function.
-        Functions this large render slowly and can use gigabytes of memory on newer Node.js versions.
-        Move large lookup tables into data, for example one helper call over a list, or split the template into partials.`,
+        details: oneLineTrim`Handlebars compiles each section of a template (the top level of a file, and the inside of each block such as <code>{{#if}}</code> or <code>{{#has}}</code>) into one function. Functions this large render slowly and can use gigabytes of memory on newer Node.js versions. Move large lookup tables into data, for example one helper call over a list, or split the template into partials.`,
         maxStatements: MAX_TEMPLATE_SECTION_STATEMENTS
     }
 };

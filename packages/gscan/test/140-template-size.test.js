@@ -95,6 +95,10 @@ describe('140 Template size', function () {
             expect(maxStatements).toEqual(250);
         });
 
+        it('keeps sentences in the rule details separated', function () {
+            expect(v6.rules[ruleCode].details).not.toMatch(/\.[A-Z]/);
+        });
+
         it('warns about a generated partial over the threshold', async function () {
             const output = await runCheck('over-threshold', {
                 'index.hbs': '{{> quick-download}}',
