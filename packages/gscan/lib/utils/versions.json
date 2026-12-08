@@ -23,6 +23,10 @@
     "major": "6.x",
     "docs": "6.0.0"
   },
+  "v7": {
+    "major": "7.x",
+    "docs": "7.0.0"
+  },
   "default": "v6",
-  "canary": "v6"
+  "canary": "v7"
 }

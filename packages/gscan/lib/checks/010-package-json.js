@@ -70,6 +70,11 @@ const v6PackageJSONValidationRules = _.extend({},
     v6PackageJSONConditionalRules
 );
 
+const v7PackageJSONConditionalRules = {};
+const v7PackageJSONValidationRules = _.extend({},
+    v7PackageJSONConditionalRules
+);
+
 _private.validatePackageJSONFields = function validatePackageJSONFields(packageJSON, theme, packageJSONValidationRules) {
     let failed = [];
     const passedRulesToOmit = [];
@@ -337,6 +342,32 @@ module.exports = function checkPackageJSON(theme, options) {
             v4PackageJSONConditionalRules,
             v5PackageJSONConditionalRules,
             v6PackageJSONConditionalRules
+        );
+    } else if (checkVersion === 'v7') {
+        packageJSONValidationRules = _.merge(
+            {},
+            v1PackageJSONValidationRules,
+            v2PackageJSONValidationRules,
+            v3PackageJSONValidationRules,
+            v4PackageJSONValidationRules,
+            v5PackageJSONValidationRules,
+            v6PackageJSONValidationRules,
+            v7PackageJSONValidationRules
+        );
+        // Make these delete more declarative as the list grows
+        delete packageJSONValidationRules.isNotPresentEngineGhostAPI;
+        delete packageJSONValidationRules.isv01EngineGhostAPI;
+        delete packageJSONValidationRules.isv2EngineGhostAPI;
+
+        packageJSONConditionalRules = _.merge(
+            {},
+            v1PackageJSONConditionalRules,
+            v2PackageJSONConditionalRules,
+            v3PackageJSONConditionalRules,
+            v4PackageJSONConditionalRules,
+            v5PackageJSONConditionalRules,
+            v6PackageJSONConditionalRules,
+            v7PackageJSONConditionalRules
         );
     } else {
         // default check for current version 'v4' rules

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-GScan is a Ghost theme validation tool that checks themes for compatibility with different Ghost versions (v1-v6). It validates theme structure, Handlebars templates, package.json, assets, and Ghost-specific features.
+GScan is a Ghost theme validation tool that checks themes for compatibility with different Ghost versions (v1-v7). It validates theme structure, Handlebars templates, package.json, assets, and Ghost-specific features.
 
 ## Repository Layout
 
@@ -112,7 +112,7 @@ Error codes follow pattern: `GSXXX-YY-ZZZ`
 - `ZZZ`: Specific rule (e.g., NAME-REQ for name required)
 
 ### Version Specifications
-Located in `lib/specs/v1.js` through `v6.js`:
+Located in `lib/specs/v1.js` through `v7.js`:
 - `knownHelpers`: Valid Handlebars helpers
 - `knownGlobals`: Valid global variables
 - `rules`: Error definitions with levels (error/warning/recommendation)
@@ -208,7 +208,7 @@ Themes can define custom settings in package.json:
    module.exports = checkSomething;
    ```
 
-2. **Add the rule definition** to ALL version specs that need it (`lib/specs/v1.js` through `v6.js`):
+2. **Add the rule definition** to ALL version specs that need it (`lib/specs/v1.js` through `v7.js`):
    ```javascript
    'GSXXX-ERROR-CODE': {
        level: 'error',  // or 'warning', 'recommendation'

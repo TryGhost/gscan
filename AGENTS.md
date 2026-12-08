@@ -2,7 +2,7 @@
 
 ## Purpose
 
-GScan validates Ghost themes for compatibility with Ghost versions v1-v6. It can run as:
+GScan validates Ghost themes for compatibility with Ghost versions v1-v7. It can run as:
 - A library (`packages/gscan/lib/index.js`)
 - A CLI (`packages/gscan/bin/cli.js`)
 - A web app (`apps/web/index.js`)
@@ -50,7 +50,7 @@ All library paths below are relative to `packages/gscan/`:
 - `lib/checker.js`: orchestrates loading theme input and running checks
 - `lib/checks/`: rule checks (auto-loaded)
 - `lib/ast-linter/`: Handlebars AST parser and rules
-- `lib/specs/v1.js` ... `lib/specs/v6.js`: version-specific rule metadata
+- `lib/specs/v1.js` ... `lib/specs/v7.js`: version-specific rule metadata
 - `lib/format.js`: transforms results for CLI/web output
 - `test/*.test.js`: tests for checks and core behavior
 - `test/fixtures/themes/`: fixture themes used by tests
