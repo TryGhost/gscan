@@ -296,6 +296,7 @@ describe('CLI', function () {
 
         it('should resolve canary flag', function () {
             expect(resolveOptions({canary: true}).checkVersion).toBe(ghostVersions.canary);
+            expect(resolveOptions({canary: true}).checkVersion).toBe('v7');
         });
 
         it('should use default version when no flag set', function () {
@@ -416,6 +417,18 @@ describe('CLI', function () {
                 .replace(new RegExp(String.fromCharCode(27) + '\\[\\d+m', 'g'), '')
                 .replace(/-{2,}/g, '---');
             expect(normalized).toMatchSnapshot();
+        });
+
+        it('should check against Ghost 7.x when --v7 is passed', function () {
+            const cliBin = path.resolve(__dirname, '../bin/cli.js');
+            const fixture = path.resolve(__dirname, 'fixtures/themes/005-compile/v5/valid-with-dynamic-partials');
+            const stdout = execFileSync(process.execPath, [cliBin, fixture, '--v7', '--fatal'], {
+                encoding: 'utf8',
+                timeout: 10000,
+                env: {...process.env, NO_COLOR: '1'}
+            });
+
+            expect(stdout).toContain('Your theme has no fatal compatibility issues with Ghost 7.x');
         });
     });
 });

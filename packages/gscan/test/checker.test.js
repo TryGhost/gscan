@@ -684,7 +684,17 @@ describe('Checker', function () {
         });
     });
 
-    it('checks for a v6 version if canary is passed', function () {
+    it('checks for a v7 version if passed', function () {
+        return check(themePath('is-empty'), {checkVersion: 'v7'}).then((theme) => {
+            utils.assertValidThemeObject(theme);
+
+            // Short version of test above
+            expect(theme.results.pass).toHaveLength(126);
+            expect(theme.checkedVersion).toEqual('7.x');
+        });
+    });
+
+    it('checks for a v7 version if canary is passed', function () {
         return check(themePath('is-empty'), {checkVersion: 'canary'}).then((theme) => {
             utils.assertValidThemeObject(theme);
 
@@ -695,7 +705,7 @@ describe('Checker', function () {
 
             // Short version of test above
             expect(theme.results.pass).toHaveLength(126);
-            expect(theme.checkedVersion).toEqual('6.x');
+            expect(theme.checkedVersion).toEqual('7.x');
         });
     });
 

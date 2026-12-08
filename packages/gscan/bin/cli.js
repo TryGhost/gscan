@@ -17,6 +17,7 @@ const ghostVersions = require('../lib/utils').versions;
  * @property {boolean} [v4]
  * @property {boolean} [v5]
  * @property {boolean} [v6]
+ * @property {boolean} [v7]
  * @property {boolean} [canary]
  * @property {boolean} [fatal]
  * @property {boolean} [verbose]
@@ -294,8 +295,11 @@ function main() {
         .boolean('-6, --v6', {
             desc: 'Check theme for Ghost 6.0 compatibility'
         })
+        .boolean('-7, --v7', {
+            desc: 'Check theme for Ghost 7.0 compatibility'
+        })
         .boolean('-c, --canary', {
-            desc: 'Check theme for Ghost 6.0 compatibility (alias for --v6)'
+            desc: 'Check theme for Ghost 7.0 compatibility (alias for --v7)'
         })
         .boolean('-f, --fatal', {
             desc: 'Only show fatal errors that prevent upgrading Ghost'
