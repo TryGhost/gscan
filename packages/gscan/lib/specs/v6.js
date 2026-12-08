@@ -3,6 +3,9 @@ const oneLineTrim = require('../utils/one-line-trim');
 const previousSpec = require('./v5');
 const docsBaseUrl = `https://docs.ghost.org/themes/`;
 
+// GS140: the most helpers, blocks or partials allowed directly in one template section
+const MAX_TEMPLATE_SECTION_STATEMENTS = 250;
+
 const previousKnownHelpers = previousSpec.knownHelpers;
 const previousTemplates = previousSpec.templates;
 const previousRules = previousSpec.rules;
@@ -60,6 +63,14 @@ let rules = {
         fatal: true,
         rule: 'Templates must not recursively inherit layouts',
         details: oneLineTrim`Remove recursive layout inheritance such as <code>{{!&lt; default}}</code> from <code>default.hbs</code>. A template cannot inherit from itself, directly or through another layout, because it can cause rendering to recurse indefinitely.`
+    },
+    'GS140-NO-LARGE-TEMPLATE-SECTION': {
+        level: 'warning',
+        rule: `Use at most ${MAX_TEMPLATE_SECTION_STATEMENTS} helpers, blocks or partials in one template section`,
+        details: oneLineTrim`Handlebars compiles each section of a template (the top level of a file, and the inside of each block such as <code>{{#if}}</code> or <code>{{#has}}</code>) into one function.
+        Functions this large render slowly and can use gigabytes of memory on newer Node.js versions.
+        Move large lookup tables into data, for example one helper call over a list, or split the template into partials.`,
+        maxStatements: MAX_TEMPLATE_SECTION_STATEMENTS
     }
 };
 
