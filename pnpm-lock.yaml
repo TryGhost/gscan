@@ -235,8 +235,8 @@ importers:
         specifier: 5.3.0
         version: 5.3.0(supports-color@5.5.0)
       express-handlebars:
-        specifier: 10.0.0
-        version: 10.0.0
+        specifier: 10.0.1
+        version: 10.0.1
       gscan:
         specifier: workspace:*
         version: link:../../packages/gscan
@@ -1263,8 +1263,8 @@ packages:
     resolution: {integrity: sha512-KfYbmpRm0VbLjEvVa9yGwCi9GI34xvi7A/HXYWQO65CSD2u3MczUJSuwXKFIxlGsgBQizV9q5J9NHj4VG0n+pA==}
     engines: {node: '>=12.0.0'}
 
-  express-handlebars@10.0.0:
-    resolution: {integrity: sha512-Nr86FzC7PnKVS5Sguz9iSozs0TMjmdiPiDkfuCaHGQyNCr9S/OZ5H7IfpHIBRvLFXf9eoEyOu8PzMl4T1HQgCQ==}
+  express-handlebars@10.0.1:
+    resolution: {integrity: sha512-7v/Qqi1i1Lp18D9olsT6XIdGhDpPK8bUckLQ9WV9R/E17PA4dUJ9f0cb5n9dn+Wi0JWkkYRZpd4ow9rBxmOm3g==}
     engines: {node: '>=26.14.0'}
 
   express@5.3.0:
@@ -1363,8 +1363,8 @@ packages:
     resolution: {integrity: sha512-OwXjVP2svY5EyLY75Vek96C8qK43gqrt4xsZ+qSILdnaEiJPXkd62mcfUSNx/TQErQRdu5uM5kF67sfONragKw==}
     engines: {node: 18 || 20 || >=22}
 
-  glob@15.0.0:
-    resolution: {integrity: sha512-tiRK5MxAsWTadBLU7T3r2hanLM785BdqH9cfQ9wSTQNU+yULR5gTNiHjB1jpp88qIbX1U+rdrCUXhNv9A2G91g==}
+  glob@15.0.2:
+    resolution: {integrity: sha512-/1BMdVXr0J+N1dQKcx8Nj7gHaJxXNAGwlqzrXigELQiILxcVpA40s7UhFB42DBafzHnqOZTPJ955/Gf308xKjA==}
     engines: {node: 20 || >=22}
 
   globals@14.0.0:
@@ -3149,9 +3149,9 @@ snapshots:
 
   expect-type@1.4.0: {}
 
-  express-handlebars@10.0.0:
+  express-handlebars@10.0.1:
     dependencies:
-      glob: 15.0.0
+      glob: 15.0.2
       graceful-fs: 4.2.12
       handlebars: 4.7.10
 
@@ -3286,7 +3286,7 @@ snapshots:
       minipass: 7.1.3
       path-scurry: 3.0.0
 
-  glob@15.0.0:
+  glob@15.0.2:
     dependencies:
       minimatch: 11.0.10
       path-scurry: 4.1.0
