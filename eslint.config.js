@@ -33,8 +33,6 @@ const ghostTestConfig = {
     }
 };
 
-const ghostBrowserConfig = withGhostPlugin(ghostPlugin.configs.browser);
-
 module.exports = [
     {
         ignores: [
@@ -61,10 +59,6 @@ module.exports = [
                 vi: 'readonly'
             }
         }
-    })),
-    ...fixupConfigRules(compat.config(ghostBrowserConfig)).map(config => ({
-        ...config,
-        files: ['apps/web/public/**/*.js']
     })),
     {
         rules: {

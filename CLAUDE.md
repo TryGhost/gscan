@@ -8,20 +8,21 @@ GScan is a Ghost theme validation tool that checks themes for compatibility with
 
 ## Repository Layout
 
-This is a pnpm workspace with two packages:
+This is a pnpm workspace with one package:
 
 | Path | Package | Contents |
 | --- | --- | --- |
 | `packages/gscan` | `gscan` (published to npm) | Validation library (`lib/`), CLI (`bin/`), tests (`test/`) |
-| `apps/web` | `@tryghost/gscan-web` (private) | The gscan.ghost.org express app; depends on `gscan` via `workspace:*` |
 
 The workspace root holds only shared lint/test tooling (`eslint`, `vitest`) plus
-`eslint.config.js`, the `Dockerfile` (which builds `apps/web`), and CI config.
+`eslint.config.js` and CI config.
 
 **Unless stated otherwise, every `lib/`, `bin/` and `test/` path in this document
-is relative to `packages/gscan/`.** Web-only dependencies must live in
-`apps/web/package.json` - never add them to `packages/gscan`, which ships to npm
-and into Ghost core.
+is relative to `packages/gscan/`.** `packages/gscan` ships to npm and into Ghost
+core, so keep its dependencies lean.
+
+The hosted gscan.ghost.org web app has been retired (the domain redirects to
+https://docs.ghost.org/themes/gscan); there is no web server in this repo.
 
 ## Essential Commands
 
@@ -45,14 +46,6 @@ pnpm --filter gscan run test
 
 ### Development
 ```bash
-# Dev server with debug output (port 2369)
-pnpm dev  # Runs: NODE_ENV=development DEBUG=gscan:* nodemon in apps/web
-          # nodemon watches apps/web and packages/gscan/lib, so library
-          # edits restart the server too
-
-# Production server
-pnpm start  # Runs: node index.js in apps/web
-
 # Lint code
 pnpm lint
 pnpm lint --fix
@@ -63,8 +56,6 @@ pnpm ship
 
 # `pnpm ship` bumps the packages/gscan version and pushes a v* tag
 # 2) npm publish is handled in CI by .github/workflows/publish.yml
-#    The same tag triggers .github/workflows/deploy.yml, which builds the
-#    apps/web container image. apps/web stays private at version 0.0.0.
 # Manual preview is available via workflow_dispatch with dry-run=true
 ```
 
@@ -87,7 +78,6 @@ pnpm ship
 ### Entry Points
 - **packages/gscan/lib/index.js**: Main library exports (`check`, `checkZip`, `format`)
 - **packages/gscan/bin/cli.js**: CLI tool entry point
-- **apps/web/index.js**: Web server for https://gscan.ghost.org (imports the library as `require('gscan')`)
 
 ### Core Validation Flow
 1. **lib/checker.js**: Orchestrates all checks

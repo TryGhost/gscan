@@ -5,12 +5,11 @@
 GScan validates Ghost themes for compatibility with Ghost versions v1-v7. It can run as:
 - A library (`packages/gscan/lib/index.js`)
 - A CLI (`packages/gscan/bin/cli.js`)
-- A web app (`apps/web/index.js`)
 
 The repository is a pnpm workspace. `packages/gscan` is the published `gscan`
-package (library + CLI); `apps/web` is the private `@tryghost/gscan-web`
-frontend, which depends on `gscan` via `workspace:*`. The workspace root holds
-only shared lint/test tooling.
+package (library + CLI). The workspace root holds only shared lint/test tooling.
+The hosted gscan.ghost.org web app has been retired; the domain redirects to
+https://docs.ghost.org/themes/gscan.
 
 ## Tech Stack
 
@@ -26,13 +25,6 @@ only shared lint/test tooling.
 pnpm install
 pnpm test
 pnpm lint
-```
-
-Run local web server:
-
-```bash
-pnpm dev
-# http://localhost:2369
 ```
 
 Run CLI checks:
@@ -54,12 +46,6 @@ All library paths below are relative to `packages/gscan/`:
 - `lib/format.js`: transforms results for CLI/web output
 - `test/*.test.js`: tests for checks and core behavior
 - `test/fixtures/themes/`: fixture themes used by tests
-
-And the web app:
-
-- `apps/web/index.js`: web interface for zip uploads
-- `apps/web/tpl/`, `apps/web/public/`: templates and static assets
-- `Dockerfile`: builds `apps/web` into a container via `pnpm deploy`
 
 ## Working Rules
 
@@ -84,4 +70,4 @@ All paths are relative to `packages/gscan/`:
 - Missing rule metadata in one spec can break formatting and test output.
 - `packages/gscan/test/checker.test.js` contains exact expectations and may need synchronized updates.
 - Path handling should remain cross-platform; reuse utilities in `packages/gscan/lib/utils/`.
-- Web-only dependencies belong in `apps/web/package.json`; never add them to `packages/gscan`, which ships to npm and into Ghost.
+- `packages/gscan` ships to npm and into Ghost; keep its dependencies lean.
