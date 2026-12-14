@@ -22,4 +22,3 @@
 # Ignore artefacts and sources the web app image does not need
 **/coverage/
 packages/gscan/test/
-k8s/
