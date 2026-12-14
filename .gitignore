@@ -33,7 +33,6 @@ package-lock.json
 
 tmp/**
 uploads/**
-apps/web/uploads/**
 
 # editor
 .idea

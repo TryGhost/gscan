@@ -2,7 +2,7 @@
   "name": "gscan-root",
   "version": "0.0.0",
   "private": true,
-  "description": "Monorepo root for GScan: the gscan library/CLI and its web frontend",
+  "description": "Monorepo root for GScan: the gscan library and CLI",
   "repository": {
     "type": "git",
     "url": "git@github.com:TryGhost/gscan.git"
@@ -20,8 +20,6 @@
   },
   "license": "MIT",
   "scripts": {
-    "start": "pnpm --filter @tryghost/gscan-web run start",
-    "dev": "pnpm --filter @tryghost/gscan-web run dev",
     "lint": "eslint . --cache",
     "test": "pnpm -r run test",
     "posttest": "pnpm lint",

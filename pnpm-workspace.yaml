@@ -1,9 +1,5 @@
 packages:
   - 'packages/*'
-  - 'apps/*'
-
-allowBuilds:
-  'dtrace-provider': false
 
 strictDepBuilds: true
 blockExoticSubdeps: true
@@ -15,8 +11,3 @@ overrides:
   glob@>=9.0.0 <=14.0.1: ^15.0.0
   minimatch@<11.0.1: ^11.0.1
 
-# bunyan only needs mv for its built-in rotating-file stream. @tryghost/logging
-# uses @tryghost/bunyan-rotating-filestream unless rotation.useLibrary is false.
-# Dropping mv also drops rimraf@2 > glob@6, which can't run on minimatch v11.
-ignoredOptionalDependencies:
-  - mv
