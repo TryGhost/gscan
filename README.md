@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://gscan.ghost.org/">
+  <a href="https://docs.ghost.org/themes/gscan">
     <img src="https://raw.githubusercontent.com/TryGhost/gscan/main/apps/web/public/logo-gscan-black.png" width="216px" alt="Ghost" />
   </a>
 </p>
@@ -19,19 +19,19 @@ In addition, an **error** can be marked as **fatal**. A **fatal error** means, l
 
 ## Usage
 
-There are 4 ways to use gscan to validate your theme:
+There are 3 ways to use gscan to validate your theme. Full documentation lives at https://docs.ghost.org/themes/gscan.
 
 ### 1. Inside Ghost
 
 Gscan is pre-installed in Ghost. If there are theme errors, Ghost will show them on boot in the console logs and in the UI (Ghost Admin).
 
-### 2. Web usage
+### 2. CLI usage
 
-Visit https://gscan.ghost.org and upload your zip to our online version of Gscan.
+Run without installing:
 
-### 3. CLI usage
+`npx gscan /path/to/theme`
 
-Install using yarn / npm:
+Or install globally using yarn / npm:
 
 `yarn global add gscan` /  `npm install -g gscan`
 
@@ -56,10 +56,10 @@ By default, GScan scans themes for compatibility with the latest released Ghost 
 Examples:
 
 `gscan /path/to/theme.zip -z -1` - scan a theme in a zip file for Ghost 1.0 compatibility
-`gscan /path/to/theme/directory --v2` - can a theme in a directory for Ghost 2.0 compatibility
+`gscan /path/to/theme/directory --v2` - scan a theme in a directory for Ghost 2.0 compatibility
 `gscan /path/to/theme/directory` - scan a theme for Ghost 6.0 compatibility
 
-### 4. Lib usage
+### 3. Lib usage
 
 Install using yarn/npm and then:
 

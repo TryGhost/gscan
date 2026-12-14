@@ -265,7 +265,7 @@ describe('CLI', function () {
             outputResults(structuredClone(rawClean), formatOptions);
 
             expect(allLogOutput()).toContain('docs.ghost.org/themes/');
-            expect(allLogOutput()).toContain('gscan.ghost.org');
+            expect(allLogOutput()).not.toContain('gscan.ghost.org');
         });
 
         it('should log all section headers for mixed results', function () {

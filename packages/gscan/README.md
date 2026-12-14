@@ -13,11 +13,17 @@ GScan works on a system of rules. Each rule has a way to check whether it passes
 
 In addition, an **error** can be marked as **fatal**. A **fatal error** means, left unchecked a Ghost publication would throw 500 errors on certain pages because of the detected out-of-date or erroneous code.
 
-This package is the library and CLI. There is also a hosted web version at https://gscan.ghost.org, and GScan comes pre-installed in Ghost itself.
+This package is the library and CLI. GScan also comes pre-installed in Ghost itself. Full documentation lives at https://docs.ghost.org/themes/gscan.
 
 ## CLI usage
 
-Install globally:
+Run without installing:
+
+```
+npx gscan /path/to/theme
+```
+
+Or install globally:
 
 ```
 npm install -g gscan
