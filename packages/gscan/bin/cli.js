@@ -241,7 +241,6 @@ function outputResults(theme, options) {
     }
 
     ui.log(`\nGet more help at ${chalk.cyan.underline('https://docs.ghost.org/themes/')}`);
-    ui.log(`You can also check theme compatibility at ${chalk.cyan.underline('https://gscan.ghost.org/')}`);
 
     // The CLI feature is mainly used to run gscan programatically in tests within themes.
     // Exiting with error code for warnings, causes the test to fail, even tho a theme
